@@ -11,6 +11,7 @@ import * as THREE from 'three';
 function priority(c) {
   if (c.contains('hover')) return 5000;
   if (c.contains('hl')) return 4500;
+  if (c.contains('spot')) return 4400;
   if (c.contains('sel')) return 3500;
   if (c.contains('blk-label')) return 1000;
   if (c.contains('ip-title')) return 6000;

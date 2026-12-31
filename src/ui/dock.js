@@ -9,7 +9,7 @@ export const DOCK_TABS = [
 
 /**
  * Dock inferior con los datos de la ejecución (no explica el módulo: eso es el inspector).
- *   createDock(root, { onToggle(open), onTab(id) })
+ *   createDock(root, { onToggle(open), onTab(id), onEditor() })
  *   -> { pane(id): HTMLElement, setTab(id, { open }), open(), close(), isOpen(), tab(), setCycle(n), setBadge(tabId, { text, tone }|null) }
  */
 export function createDock(root, cb = {}) {
@@ -25,7 +25,7 @@ export function createDock(root, cb = {}) {
   }));
   const head = h('div', { class: 'bd-head', onclick: (e) => { if (e.target === head) toggle(); } },
     h('span', { class: 'bd-kind', title: 'Estado de la simulación: lo que pasa en este programa' }, 'Ejecución'),
-    tabsEl, cyc, collapse);
+    h('button', { class: 'bd-tab bd-editor', type: 'button', onclick: () => cb.onEditor && cb.onEditor() }, 'Editor'), tabsEl, cyc, collapse);
   const body = h('div', { class: 'bd-body' }, DOCK_TABS.map(([id]) => { const p = h('div', { class: 'bd-pane', 'data-pane': id }); panes[id] = p; return p; }));
   const box = h('div', { class: 'bdock collapsed' }, head, body);
   root.append(box);

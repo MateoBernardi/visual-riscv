@@ -11,7 +11,10 @@ JavaScript reproduce el comportamiento del RTL y la escena (three.js) muestra c�
 
 ## Qué incluye
 
-- **Inicio** con los caminos de entrada: Entender este chip, Simular, Cómo se verificó, Construí tu propio RISC-V y Debug.
+- **Inicio** con la placa 3D a sangre y los caminos de entrada; recuerda la última lección para seguirla.
+- **Responsive**: en pantallas de hasta 960 px la placa queda arriba (la cámara se acerca a donde pasa algo) y el contenido abajo,
+  con los controles fijos y la navegación en un menú.
+- **Línea de ciclos**: se puede saltar a cualquier ciclo o al próximo evento, y un panel explica qué pasa y qué sigue.
 - **Simulador fiel al RTL** (`src/sim/`): stalls load-use (incluido el "stall falso" del RTL), forwarding EX/MEM (sin el dato
   de la dmem: el load se adelanta desde WB) y MEM/WB, bypass WB→ID del regfile, flush por salto/jump, halt con `ecall`/`ebreak`
   y **traps fatales** (instrucción ilegal, salto o acceso desalineado, acceso fuera de memoria) con causa, PC y dirección. Se
@@ -40,8 +43,9 @@ JavaScript reproduce el comportamiento del RTL y la escena (three.js) muestra c�
 - **Editor de ensamblador** RV32I con pseudoinstrucciones: se ensambla solo al escribir, con errores en la línea y
   resaltado de la instrucción de cada etapa. Opción "Cargar como en el hardware": anima la transferencia UART → debug
   unit → memoria de instrucciones.
-- **Lecciones** cortas (nueve para entender el chip, siete pasos para construir uno): intro, dos a cuatro secciones sobre
-  el porqué, "Qué mirar en la animación", links al repo, anterior/siguiente y "Verlo en el simulador". El recorrido de construcción trae una lista de preparación (se guarda en el navegador) y programas de prueba por
+- **Lecciones** paso a paso (nueve para entender el chip, siete pasos para construir uno; el recorrido está en
+  `src/content/lessonFlow.js`): cada paso mueve la simulación, las de entender arrancan con una pregunta, lo ya visto queda
+  resumido y los conceptos previos se abren ahí mismo. El recorrido de construcción trae una lista de preparación (se guarda en el navegador) y programas de prueba por
   categoría con su resultado esperado.
 - **LEDs de la placa** con tooltip (HALT / RST / EN y su señal en `top_riscv.v`).
 - **Vista Debug**: consola con el protocolo real de la debug unit (`L`, `S`, `R`, `P`, `X`, `D`) a 19200 baudios; el volcado

@@ -40,13 +40,13 @@ export function createBoard() {
   group.name = 'board';
 
   // PCB
-  const pcb = new THREE.Mesh(RB(BOARD.w, 0.6, BOARD.d, 0.25), std('#0f5f55', { roughness: 0.5 }));
+  const pcb = new THREE.Mesh(RB(BOARD.w, 0.6, BOARD.d, 0.25), std('#07483f', { roughness: 0.34, metalness: 0.1 }));
   pcb.position.set(BOARD.cx, -0.3, BOARD.cz);
   pcb.receiveShadow = true; pcb.castShadow = true;
   group.add(pcb);
 
   // Trazas decorativas (serigrafía de cobre)
-  const trace = std('#1d7a6c', { roughness: 0.4 });
+  const trace = std('#d2a856', { roughness: 0.3, metalness: 0.8 });
   for (let i = 0; i < 14; i++) {
     const t = new THREE.Mesh(new THREE.BoxGeometry(6 + (i % 4) * 3, 0.02, 0.12), trace);
     t.position.set(-30 + i * 4.4, 0.01, 17 + (i % 5) * 0.6 - 0.5);
@@ -54,11 +54,11 @@ export function createBoard() {
   }
 
   // Chip FPGA
-  const chip = new THREE.Mesh(RB(62, BASE_Y, 28, 0.2), std('#27323f', { roughness: 0.4, metalness: 0.2 }));
+  const chip = new THREE.Mesh(RB(62, BASE_Y, 28, 0.2), std('#1b2230', { roughness: 0.32, metalness: 0.35 }));
   chip.position.set(-1, BASE_Y / 2, -2);
   chip.receiveShadow = true; chip.castShadow = true;
   group.add(chip);
-  const pinMat = std('#c9c2ae', { metalness: 0.7, roughness: 0.3 });
+  const pinMat = std('#e2bd6c', { metalness: 0.95, roughness: 0.22 });
   const pins = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 0.12, 0.5), pinMat, 2 * 60);
   const m4 = new THREE.Matrix4(); let n = 0;
   for (let i = 0; i < 60; i++) for (const zz of [-16.3, 12.3]) {
@@ -68,16 +68,12 @@ export function createBoard() {
   const dot = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), std('#e8f3ea'));
   dot.rotation.x = -Math.PI / 2; dot.position.set(-30, BASE_Y + 0.01, 11.2);
   group.add(dot);
-  const chipLabel = textPlane('ARTIX-7 · XC7A100T · RV32I', 18, 1.6, { color: '#9fb2c4', font: '600 44px "Barlow Semi Condensed", sans-serif', align: 'right' });
-  chipLabel.position.set(28, BASE_Y + 0.012, 11.1);
-  chipLabel.rotation.z = 0;
-  group.add(chipLabel);
 
   // Franjas por etapa
   for (const s of STAGES) {
     const [x0, x1] = STAGE_RANGE[s];
     const w = x1 - x0, d = STRIP_Z[1] - STRIP_Z[0];
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.2, d), new THREE.MeshStandardMaterial({ color: STAGE_COLORS[s], transparent: true, opacity: 0.32, roughness: 0.9 }));
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.2, d), new THREE.MeshStandardMaterial({ color: STAGE_COLORS[s], transparent: true, opacity: 0.46, roughness: 0.9 }));
     strip.rotation.x = -Math.PI / 2;
     strip.position.set((x0 + x1) / 2, BASE_Y + 0.015, (STRIP_Z[0] + STRIP_Z[1]) / 2);
     strip.receiveShadow = true;
@@ -89,11 +85,8 @@ export function createBoard() {
 
   // Silkscreen
   const title = textPlane('NEXYS4 DDR · RV32I', 22, 2.2, { color: '#d7efe6', font: '600 60px "Barlow Semi Condensed", sans-serif', align: 'left' });
-  title.position.set(14, 0.012, 17.2);
+  title.scale.setScalar(0.72); title.position.set(9, 0.012, 15.2);
   group.add(title);
-  const sub = textPlane('visual·RISCV  ·  pipeline de 5 etapas', 20, 1.2, { color: '#8fc6b8', font: '500 40px "Barlow", sans-serif', align: 'left' });
-  sub.position.set(13.5, 0.012, 19.2);
-  group.add(sub);
 
   // Conector USB-UART en el borde izquierdo
   const usb = new THREE.Mesh(RB(5, 2, 3.6, 0.2), std('#b9c0c8', { metalness: 0.75, roughness: 0.3 }));
@@ -150,6 +143,7 @@ export function createBoard() {
   const capMat = std('#d9a441', { roughness: 0.5 }), resMat = std('#3b3126');
   for (let i = 0; i < 26; i++) {
     const x = -33 + (i * 2.53) % 66, z = 18.8 - ((i * 7) % 3) * 0.1;
+    if (x > -1 && x < 18) continue; // deja limpia la serigrafía del título
     if (i % 2) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.7, 12), capMat); c.position.set(x, 0.35, z - 2 - (i % 3)); c.castShadow = true; group.add(c); }
     else { const r = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.25, 0.5), resMat); r.position.set(x, 0.12, z - 2.5); group.add(r); }
   }

@@ -105,22 +105,23 @@ export function createBlocks() {
     if (def.kind === 'slab') label.position.set(0, def.h + 0.9, def.d / 2 - 1.5); else { label.position.set(0, 0.25, def.d / 2 + 0.3); lab.style.translate = '0 55%'; } // cuelga del borde frontal: no tapa el bloque
     group.add(label);
 
-    const state = { highlight: null, hover: false };
+    const state = { highlight: null, hover: false, spot: false };
     const apply = () => {
-      const col = state.highlight || (state.hover ? '#ffffff' : null);
+      const col = state.highlight || (state.hover ? '#ffffff' : state.spot ? '#f0a53a' : null);
       outlines.forEach((o) => { o.visible = !!col; if (col) o.material.color.set(col); });
       mats.forEach((m) => {
         if (state.highlight) { m.emissive.set(state.highlight); m.emissiveIntensity = 0.45; }
         else if (state.hover) { m.emissive.copy(hoverColor); m.emissiveIntensity = 0.18; }
         else m.emissiveIntensity = 0;
       });
-      lab.classList.toggle('hl', !!state.highlight); lab.classList.toggle('hover', state.hover);
+      lab.classList.toggle('hl', !!state.highlight); lab.classList.toggle('hover', state.hover); lab.classList.toggle('spot', state.spot);
       if (state.highlight) lab.style.setProperty('--hl', state.highlight);
     };
 
     blocks.set(id, {
       id, def, group, anchor, label, valueEl: v, labelEl: lab,
       setHighlight(c) { state.highlight = c || null; apply(); },
+      setSpot(b) { if (state.spot !== b) { state.spot = b; apply(); } },
       setSelected(b) { lab.classList.toggle('sel', !!b); },
       setHover(b) { if (state.hover !== b) { state.hover = b; apply(); } },
       setStatus(st) {

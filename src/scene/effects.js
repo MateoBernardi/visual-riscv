@@ -89,13 +89,13 @@ export function createEffects({ blocks, wires, packets }) {
     let active = false;
     for (const h of hazards) {
       const k = (Math.sin((now - h.t0) / 230) + 1) / 2;
-      h.floor.material.opacity = 0.1 + k * 0.28;
+      h.floor.material.opacity = 0.07 + k * 0.16;
       h.el.style.setProperty('--k', k.toFixed(2)); active = true;
     }
     for (const r of resolvers) {
       const t = (now - r.t0) / 1000;
       for (const m of r.meshes) {
-        m.aura.material.opacity = 0.14 + 0.1 * Math.sin(t * 5);
+        m.aura.material.opacity = 0.09 + 0.07 * Math.sin(t * 5);
         m.rings.forEach((ring, i) => {
           const ph = ((t * 0.9 + i * 0.5) % 1), s = Math.min(7, Math.max(m.b.w, m.b.d)) * 0.6 * (0.8 + ph * 1.8);
           ring.scale.setScalar(s); ring.material.opacity = 0.75 * (1 - ph);

@@ -24,6 +24,11 @@ function showTip(target) {
   t.style.left = x + 'px'; t.style.top = y + 'px';
 }
 const hideTip = () => { if (tip) tip.classList.remove('on'); };
+// en pantallas táctiles no hay hover: un toque abre la definición ahí mismo y otro afuera la cierra
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest || !e.target.closest('.gloss, .gloss-tip')) hideTip(); });
+  document.addEventListener('scroll', hideTip, { capture: true, passive: true });
+}
 
 /** Envuelve la primera aparición de cada término del glosario dentro de `root`. */
 export function glossify(root) {
@@ -47,6 +52,7 @@ export function glossify(root) {
       frag.append(text.slice(last, m.index));
       const s = document.createElement('span'); s.className = 'gloss'; s.tabIndex = 0; s.dataset.term = term; s.textContent = m[0];
       s.addEventListener('mouseenter', () => showTip(s)); s.addEventListener('mouseleave', hideTip);
+      s.addEventListener('click', (e) => { e.stopPropagation(); showTip(s); });
       s.addEventListener('focus', () => showTip(s)); s.addEventListener('blur', hideTip);
       frag.append(s); last = m.index + m[0].length;
     }

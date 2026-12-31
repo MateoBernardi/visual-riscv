@@ -4,6 +4,10 @@ import { describe, it, expect } from 'vitest';
 import { assemble, Pipeline, PIPELINE_TEST } from '../src/sim/index.js';
 import { EXAMPLES, LESSONS, BUILD_CHECKLIST, TEST_CATEGORIES } from '../src/content/index.js';
 import { VERIF } from '../src/content/verification.js';
+import { GLOSSARY } from '../src/content/index.js';
+import { LESSON_FLOW, lessonSteps } from '../src/content/lessonFlow.js';
+import { BLOCKS } from '../src/scene/layout.js';
+import { traceProgram, nextEvent } from '../src/ui/trace.js';
 
 function run(code, max = 5000) {
   const r = assemble(code === '__PIPELINE_TEST__' ? PIPELINE_TEST : code);
@@ -46,5 +50,33 @@ describe('contenido', () => {
   it('cada capa de verificación tiene herramienta o README', () => {
     const layers = VERIF.stages.flatMap((s) => s.layers.map((l) => l.id));
     for (const t of VERIF.tools) for (const u of t.usedBy) expect(layers, `${t.id} usa ${u}`).toContain(u);
+  });
+});
+
+describe('recorrido de las lecciones', () => {
+  for (const l of LESSONS) {
+    it(`${l.id}: pasos, focos, términos y ciclos existen`, () => {
+      const f = LESSON_FLOW[l.id];
+      expect(f, 'tiene recorrido').toBeTruthy();
+      expect(f.steps.length).toBe(l.sections.length);
+      for (const t of f.recap) expect(GLOSSARY[t], `repaso: ${t}`).toBeTruthy();
+      if (f.quiz) expect(f.quiz.opts.filter((o) => o.ok).length).toBe(1);
+      const ex = EXAMPLES.find((e) => e.id === l.exampleId);
+      const last = run(ex.code).cycle;
+      let prev = 0;
+      for (const s of lessonSteps(l)) {
+        expect(BLOCKS[s.focus], `foco ${s.focus}`).toBeTruthy();
+        expect(s.sum, `resumen de "${s.title}"`).toBeTruthy();
+        expect(s.cycle).toBeGreaterThanOrEqual(prev);
+        expect(s.cycle).toBeLessThanOrEqual(last);
+        prev = s.cycle;
+      }
+    });
+  }
+  it('la línea de ciclos marca el stall y el forwarding de load-use', () => {
+    const t = traceProgram(assemble(EXAMPLES.find((e) => e.id === 'load-use').code).words);
+    expect(t.at(-1)).toMatchObject({ cycle: 9, halted: true });
+    expect(t.filter((c) => c.type).map((c) => [c.cycle, c.type])).toEqual([[3, 'fwdExMem'], [4, 'loadUseStall'], [6, 'fwdMemWb']]);
+    expect(nextEvent(t, 4).cycle).toBe(6);
   });
 });
