@@ -1,4 +1,5 @@
 import { h } from './dom.js';
+import { NOTABLE, nextEvent } from './trace.js';
 
 // número que "rueda" hasta su nuevo valor (ease-out); no escribe si no cambia
 function tween(el, to, { digits = 0, ms = 380 } = {}) {
@@ -13,18 +14,38 @@ function tween(el, to, { digits = 0, ms = 380 } = {}) {
 
 /**
  * Controles de simulación.
- * callbacks: { onReset, onBack, onStep, onRun, onPause, onSpeed(cps), onToggle(name, value) }  name: 'explain' | 'pauseOnEvent' | 'forwarding' | 'uartLoad'
+ * callbacks: { onSeek(cycle), onNextEvent, onReset, onBack, onStep, onRun, onPause, onSpeed(cps), onToggle(name, value) }  name: 'explain' | 'pauseOnEvent' | 'forwarding' | 'uartLoad'
+ * setTrace([{cycle,type}]) dibuja la línea de ciclos.
  * update({ cycle, running, speed?, toggles?: {explain, pauseOnEvent, forwarding}, canBack?, halted?, pc? })
  */
 export function createControls(root, cb = {}) {
   const mk = (cls, label, title, fn) => h('button', { class: 'btn ' + cls, title, onclick: fn }, label);
-  const bReset = mk('ghost', '⟲ Reset', 'Reiniciar (PC=0)', () => cb.onReset && cb.onReset());
-  const bBack = mk('ghost', '⟵ Atrás', 'Paso atrás: volver un ciclo', () => cb.onBack && cb.onBack());
-  const bStep = mk('primary', 'Paso ⟶', 'Avanzar un ciclo', () => cb.onStep && cb.onStep());
-  const bRun = mk('accent', '▶ Run', 'Ejecutar continuamente', () => { if (running) cb.onPause && cb.onPause(); else cb.onRun && cb.onRun(); });
+  const bReset = mk('ghost', '⟲ Reiniciar', 'Volver al ciclo 0', () => cb.onReset && cb.onReset());
+  const bBack = mk('ghost', '‹ Atrás', 'Volver un ciclo', () => cb.onBack && cb.onBack());
+  const bStep = mk('primary', 'Paso ›', 'Avanzar un ciclo', () => cb.onStep && cb.onStep());
+  const bRun = mk('ghost run', ['▶', h('span', { class: 'lbl' }, ' Correr')], 'Ejecutar continuamente', () => { if (running) cb.onPause && cb.onPause(); else cb.onRun && cb.onRun(); });
+  const bNext = mk('accent', 'Próximo evento', 'Saltar al próximo hazard, salto o forwarding', () => cb.onNextEvent && cb.onNextEvent());
   let running = false;
 
-  const speed = h('input', { type: 'range', min: '-1', max: '1.30103', step: '0.01', value: '0', class: 'slider', 'aria-label': 'Velocidad', title: 'Velocidad de Run en ciclos por segundo' });
+  // línea de ciclos: un botón por ciclo, con color si ahí pasa algo
+  let trace = [], cells = [];
+  const line = h('div', { class: 'cyc-line', role: 'group', 'aria-label': 'Ciclos del programa' });
+  function setTrace(t) {
+    trace = t;
+    cells = t.map((c) => {
+      const n = c.type && NOTABLE[c.type];
+      return h('button', { class: 'cl' + (n ? ' ev t-' + n.tone : ''), type: 'button', title: `Ciclo ${c.cycle}` + (n ? ': ' + n.label : ''), 'aria-label': `Ir al ciclo ${c.cycle}` + (n ? ', ' + n.label : ''), onclick: () => cb.onSeek && cb.onSeek(c.cycle) }, String(c.cycle));
+    });
+    line.replaceChildren(...cells);
+  }
+  function markCycle(c) {
+    cells.forEach((el, i) => { el.classList.toggle('past', i < c); el.classList.toggle('cur', i === c); if (i === c) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current'); });
+    const el = cells[c];
+    if (el) line.scrollLeft = Math.max(0, el.offsetLeft - line.clientWidth / 2 + el.offsetWidth / 2);
+    bNext.disabled = !nextEvent(trace, c);
+  }
+
+  const speed = h('input', { type: 'range', min: '-1', max: '1.30103', step: '0.01', value: '0', class: 'slider', 'aria-label': 'Velocidad', title: 'Velocidad al correr, en ciclos por segundo' });
   const speedLbl = h('span', { class: 'mono speed-v' }, '1.0 c/s');
   const toCps = (v) => Math.pow(10, parseFloat(v)) ; // 0.1..20 -> limitamos a 0.5..20
   const fromCps = (c) => Math.log10(c);
@@ -44,7 +65,7 @@ export function createControls(root, cb = {}) {
     const lab = h('label', { class: 'toggle' }, input, h('i'), text);
     const TIPS = {
       explain: 'Muestra la teoría del evento de cada ciclo (en el riel lateral) y la ficha de la instrucción que entra a ID',
-      pauseOnEvent: 'Durante Run, frena cuando pasa algo interesante (hazard, stall, flush)',
+      pauseOnEvent: 'Al correr, frena cuando pasa algo interesante (hazard, stall, flush)',
       forwarding: 'Apagarlo es una alternativa didáctica: sin forwarding el pipeline frena (stall) en cada dependencia RAW',
     };
     if (TIPS[name]) lab.title = TIPS[name];
@@ -60,14 +81,17 @@ export function createControls(root, cb = {}) {
   }
   refresh();
 
+  const opts = h('div', { class: 'ctl-opts', hidden: true }, bReset,
+    h('div', { class: 'ctl-speed' }, h('span', { class: 'eyebrow' }, 'Velocidad'), speed, speedLbl), row2);
+  const bOpts = h('button', { class: 'btn ghost ctl-more', type: 'button', 'aria-label': 'Opciones', 'aria-expanded': 'false', onclick: () => { opts.hidden = !opts.hidden; bOpts.setAttribute('aria-expanded', String(!opts.hidden)); } }, h('span', { class: 'lbl' }, 'Opciones'), h('span', { class: 'ico', 'aria-hidden': 'true' }, '⋯'));
   root.append(h('div', { class: 'controls card' },
-    h('div', { class: 'ctl-row' }, cycle, h('div', { class: 'ctl-btns' }, bReset, bBack, bStep, bRun), stateTag,
-      h('div', { class: 'ctl-speed' }, h('span', { class: 'eyebrow' }, 'Velocidad'), speed, speedLbl)),
-    row2));
+    h('div', { class: 'ctl-line' }, cycle, line, stateTag),
+    h('div', { class: 'ctl-btns' }, bBack, bStep, bNext, bRun, bOpts),
+    opts));
 
   function update(d = {}) {
-    if (d.cycle !== undefined) { tween(cycle.lastChild, d.cycle, { ms: 220 }); cycle.classList.remove('bump'); void cycle.offsetWidth; cycle.classList.add('bump'); }
-    if (d.running !== undefined) { running = d.running; bRun.textContent = running ? '❚❚ Pausa' : '▶ Run'; bRun.classList.toggle('running', running); }
+    if (d.cycle !== undefined) { tween(cycle.lastChild, d.cycle, { ms: 220 }); cycle.classList.remove('bump'); void cycle.offsetWidth; cycle.classList.add('bump'); markCycle(d.cycle); }
+    if (d.running !== undefined) { running = d.running; bRun.replaceChildren(running ? '❚❚' : '▶', h('span', { class: 'lbl' }, running ? ' Pausa' : ' Correr')); bRun.setAttribute('aria-label', running ? 'Pausar' : 'Correr'); bRun.classList.toggle('running', running); }
     if (d.canBack !== undefined) bBack.disabled = !d.canBack;
     if (d.halted !== undefined) { stateTag.style.display = d.halted ? '' : 'none'; bStep.disabled = d.halted; bRun.disabled = d.halted; }
     if (d.trap !== undefined) {
@@ -89,5 +113,5 @@ export function createControls(root, cb = {}) {
     if (d.toggles) for (const [k, v] of Object.entries(d.toggles)) if (toggles[k]) toggles[k].input.checked = !!v;
     refresh();
   }
-  return { update };
+  return { update, setTrace };
 }

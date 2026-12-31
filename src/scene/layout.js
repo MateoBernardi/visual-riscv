@@ -40,5 +40,5 @@ export const BLOCK_IDS = Object.keys(BLOCKS);
 
 export const THEME = {
   light: { bg: '#f6edde', hemiSky: '#fff4dd', hemiGround: '#7c8a7a', hemiI: 1.0, dirI: 1.5, wireIdle: '#d8b46e', wireIdleOpacity: 0.55 },
-  dark:  { bg: '#18213d', hemiSky: '#9fb2e0', hemiGround: '#2a3350', hemiI: 0.75, dirI: 1.1, wireIdle: '#b69a62', wireIdleOpacity: 0.5 },
+  dark:  { bg: '#151c34', hemiSky: '#9fb2e0', hemiGround: '#2a3350', hemiI: 0.75, dirI: 1.1, wireIdle: '#b69a62', wireIdleOpacity: 0.5 },
 };

@@ -1,15 +1,17 @@
 import { glossify } from './glossary.js';
 import { h, clear, levelChip, safeStorage } from './dom.js';
-import { TRACKS, BUILD_CHECKLIST, TEST_CATEGORIES, BLOCK_INFO } from '../content/index.js';
+import { TRACKS, BUILD_CHECKLIST, TEST_CATEGORIES, BLOCK_INFO, GLOSSARY } from '../content/index.js';
+import { lessonSteps, lessonRecap } from '../content/lessonFlow.js';
 
 const TRACK_ORDER = ['entender', 'construir'];
 const blockTitle = (id) => (BLOCK_INFO[id] ? BLOCK_INFO[id].title : id);
 
 /**
- * Lecciones: lista agrupada por recorrido y lección en una sola vista con scroll.
+ * Lecciones: lista agrupada por recorrido, y lección paso a paso (los pasos vistos quedan resumidos a la vista).
  * callbacks: {
  *   onSelect(lesson|null),                    al abrir una lección o volver a la lista
- *   onLoadExample(exampleId, lesson),         botón "Cargar ejemplo"
+ *   onStep(step, lesson, { quizOpen }),       al entrar a un paso: la simulación acompaña (quizOpen: pregunta sin responder)
+ *   onOpenSim(lesson),                        botón "Abrir en el simulador"
  *   onWatch(blockId, lesson),                 un ítem de "Qué mirar en la animación"
  *   onLoadProgram(program, category),         botón "Cargar en el simulador" de los programas de prueba
  * }
@@ -90,14 +92,55 @@ export function createLessons(root, cb = {}) {
   }
 
   // ---------- una lección ----------
+  const pos = new Map();     // lección -> paso actual
+  const answers = new Map(); // lección -> opción elegida en la pregunta
+  const toTop = () => { const sc = box.closest('.panel'); if (sc) sc.scrollTop = 0; const sh = box.closest('.sheet'); if (sh) sh.scrollTop = 0; };
   function open(id) {
-    activeId = id; seen.add(id); save('vr-lessons-seen', seen);
-    renderView();
-    box.parentElement && (box.parentElement.scrollTop = 0);
-    const sc = box.closest('.panel'); if (sc) sc.scrollTop = 0;
+    activeId = id; seen.add(id); save('vr-lessons-seen', seen); store.set('vr-last-lesson', id);
+    renderView(); toTop();
     cb.onSelect && cb.onSelect(lessons.find((l) => l.id === id));
+    resume();
   }
-  function back() { activeId = null; renderList(); const sc = box.closest('.panel'); if (sc) sc.scrollTop = 0; cb.onSelect && cb.onSelect(null); }
+  function back() { activeId = null; renderList(); toTop(); cb.onSelect && cb.onSelect(null); }
+
+  function resume() {
+    const l = lessons.find((x) => x.id === activeId);
+    if (!l || !cb.onStep) return;
+    const st = lessonSteps(l)[pos.get(l.id) || 0];
+    if (st) cb.onStep(st, l, { quizOpen: !!st.quiz && !answers.has(l.id) });
+  }
+  function goStep(l, i) {
+    pos.set(l.id, i); renderView(); resume();
+    const el = box.querySelector('.st.cur'), sc = box.closest('.panel');
+    if (el) (sc && sc.scrollHeight > sc.clientHeight + 1 ? sc : box.closest('.sheet') || sc)?.scrollTo?.({ top: Math.max(0, el.offsetTop - 12), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (el) el.querySelector('.st-h').focus({ preventScroll: true });
+  }
+
+  function quizBlock(l, st) {
+    const got = answers.get(l.id);
+    const o = got != null ? st.opts[got] : null;
+    return [h('div', { class: 'qz-q prose', html: `<p>${st.q}</p>` }),
+      h('div', { class: 'qz-opts' }, st.opts.map((op, i) => h('button', {
+        class: 'qz-opt' + (got === i ? (op.ok ? ' ok' : ' no') : ''), type: 'button', 'aria-pressed': String(got === i),
+        onclick: () => { answers.set(l.id, i); renderView(); resume(); box.querySelectorAll('.qz-opt')[i]?.focus({ preventScroll: true }); },
+      }, op.t))),
+      o ? h('div', { class: 'qz-fb prose ' + (o.ok ? 'ok' : 'no'), role: 'status', html: `<p>${o.fb}</p>` }) : null];
+  }
+
+  function stepsBlock(l) {
+    const steps = lessonSteps(l), cur = Math.min(pos.get(l.id) || 0, steps.length - 1);
+    return h('ol', { class: 'steps' }, steps.map((st, i) => {
+      const state = i < cur ? 'done' : i === cur ? 'cur' : 'todo', nxt = steps[i + 1];
+      return h('li', { class: 'st ' + state },
+        h('button', { class: 'st-h', type: 'button', 'aria-expanded': String(i === cur), onclick: () => goStep(l, i) },
+          h('span', { class: 'st-n' }, state === 'done' ? '✓' : String(i + 1)),
+          h('span', { class: 'st-t' }, h('b', {}, st.title), state === 'done' && st.sum ? h('span', { class: 'st-sum' }, st.sum) : null)),
+        i === cur ? h('div', { class: 'st-b' },
+          st.quiz ? quizBlock(l, st) : prose(st.html),
+          nxt ? h('button', { class: 'btn primary st-go', type: 'button', onclick: () => goStep(l, i + 1) }, st.quiz && !answers.has(l.id) ? 'Ver la respuesta ›' : 'Seguir: ' + nxt.title + ' ›') : null) : null);
+    }));
+  }
+
   function renderView() {
     const l = lessons.find((x) => x.id === activeId);
     if (!l) { renderList(); return; }
@@ -106,34 +149,31 @@ export function createLessons(root, cb = {}) {
     const idx = same.indexOf(l);
     const next = l.next ? lessons.find((x) => x.id === l.next) : null;
     const prev = idx > 0 ? same[idx - 1] : null;
+    const recap = lessonRecap(l);
+    const last = (pos.get(l.id) || 0) >= lessonSteps(l).length - 1;
     box.append(
       h('div', { class: 'lesson-top' },
-        h('button', { class: 'btn small ghost', type: 'button', onclick: back }, '‹ Todas las lecciones'),
-        h('span', { class: 'eyebrow' }, `${TRACKS[l.track].title} · lección ${idx + 1} de ${same.length}`)),
-      h('header', { class: 'lesson-head' },
-        h('h2', {}, l.title),
-        h('div', { class: 'lesson-chips' }, levelChip(l.level), h('span', { class: 'chip track-chip t-' + l.track }, TRACKS[l.track].title), l.minutes ? h('span', { class: 'chip' }, `${l.minutes} min`) : null)),
-      l.intro ? h('p', { class: 'lesson-intro' }, l.intro) : null);
-    const article = h('article', { class: 'lesson-body' });
-    for (const s of l.sections || []) article.append(h('section', { class: 'lesson-sec' }, h('h3', {}, s.heading), prose(s.html)));
+        h('button', { class: 'link-btn', type: 'button', onclick: back }, '‹ Todas las lecciones'),
+        h('span', { class: 'lesson-pos' }, `${l.track === 'construir' ? 'Paso' : 'Lección'} ${idx + 1} de ${same.length}`)),
+      h('header', { class: 'lesson-head' }, h('h2', {}, l.title), l.intro ? h('p', { class: 'lesson-intro' }, l.intro) : null),
+      recap.length ? h('details', { class: 'fold recap' }, h('summary', {}, 'Repaso rápido: ' + recap.join(', ')),
+        recap.map((t) => h('div', { class: 'prose' }, h('b', {}, t), h('div', { html: GLOSSARY[t] })))) : null,
+      stepsBlock(l));
+    const article = h('div', { class: 'lesson-body' });
     if (l.watch && l.watch.length) {
-      article.append(h('section', { class: 'lesson-sec watch' },
-        h('h3', {}, 'Qué mirar en la animación'),
-        h('p', { class: 'muted small' }, 'Tocá un ítem para resaltar ese bloque en el 3D.'),
+      article.append(h('details', { class: 'fold' }, h('summary', {}, 'Qué mirar en la animación'),
         h('ul', { class: 'watch-list' }, l.watch.map((w) => h('li', {}, h('button', { class: 'watch-item', type: 'button', onclick: (e) => { box.querySelectorAll('.watch-item.on').forEach((n) => n.classList.remove('on')); e.currentTarget.classList.add('on'); cb.onWatch && cb.onWatch(w.block, l); } },
           h('b', {}, w.title), h('span', { class: 'wb' }, blockTitle(w.block)), (() => { const d = h('span', { class: 'wh', html: w.html }); glossify(d); return d; })()))))));
     }
     if (l.repo && l.repo.length) {
-      article.append(h('section', { class: 'lesson-sec' },
-        h('h3', {}, 'En el CPU de ejemplo'),
+      article.append(h('details', { class: 'fold' }, h('summary', {}, 'En el código del CPU de ejemplo'),
         h('ul', { class: 'repo-list' }, l.repo.map((r) => h('li', {}, h('a', { href: r.href, target: '_blank', rel: 'noopener' }, r.label + ' ↗'), r.note ? h('span', { class: 'muted' }, ' — ' + r.note) : null)))));
     }
     box.append(article,
-      h('div', { class: 'lesson-actions lesson-nav' },
+      h('div', { class: 'lesson-nav' },
         prev ? h('button', { class: 'btn ghost', type: 'button', title: prev.title, onclick: () => open(prev.id) }, '‹ Anterior') : null,
-        l.exampleId ? h('button', { class: 'btn primary', type: 'button', title: 'Abre el simulador con el ejemplo de esta lección. Para volver: "Volver a la lección" o el botón Atrás del navegador.', onclick: () => cb.onLoadExample && cb.onLoadExample(l.exampleId, l) }, 'Verlo en el simulador') : null,
-        h('span', { class: 'spacer' }),
-        next ? h('button', { class: 'btn accent', type: 'button', title: next.title, onclick: () => open(next.id) }, 'Siguiente ›')
+        l.exampleId ? h('button', { class: 'btn ghost ln-sim', type: 'button', onclick: () => cb.onOpenSim && cb.onOpenSim(l) }, 'Abrir en el simulador') : null,
+        next ? h('button', { class: 'btn ' + (last ? 'accent' : 'ghost'), type: 'button', onclick: () => open(next.id) }, 'Siguiente: ' + next.title + ' ›')
           : h('button', { class: 'btn ghost', type: 'button', onclick: back }, 'Todas las lecciones')));
   }
 
@@ -143,5 +183,5 @@ export function createLessons(root, cb = {}) {
     renderView();
     if (d.scrollTo) requestAnimationFrame(() => { const el = box.querySelector('#trk-' + d.scrollTo); if (el) el.scrollIntoView({ block: 'start' }); });
   }
-  return { update, open, back, activeId: () => activeId };
+  return { update, open, back, resume, activeId: () => activeId };
 }

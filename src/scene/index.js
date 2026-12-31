@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { LabelRenderer } from './labelRenderer.js';
 import { createBoard } from './board.js';
 import { createBlocks } from './blocks.js';
@@ -27,7 +28,8 @@ export function createScene(container, { theme = 'light' } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.98;
   renderer.shadowMap.autoUpdate = false; // la geometría que da sombra es estática: se recalcula solo cuando cambia la escena
   let shadowDirty = true;
   renderer.domElement.className = 'gl-canvas';
@@ -44,17 +46,24 @@ export function createScene(container, { theme = 'light' } = {}) {
   labelRenderer.domElement.className = 'label-layer';
   container.appendChild(labelRenderer.domElement);
 
+  // reflejos suaves en el metal y el plástico: un entorno de estudio prefiltrado una sola vez (sin costo por luz)
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  scene.environment = envTex; scene.environmentIntensity = 0.3;
+
   // luces
   const hemi = new THREE.HemisphereLight(0xfff4dd, 0x7c8a7a, 1);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-  sun.position.set(-24, 46, 30);
+  sun.position.set(-30, 40, 16);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  const small = Math.min(window.innerWidth, window.innerHeight) < 700; // teléfono: sombras más livianas
+  sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 36, bottom: -36, near: 5, far: 140 });
-  sun.shadow.bias = -0.0004; sun.shadow.radius = 3;
+  sun.shadow.bias = -0.0004; sun.shadow.radius = 5;
   scene.add(sun);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: 0.26 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.62; ground.receiveShadow = true;
   scene.add(ground);
 
@@ -124,7 +133,7 @@ export function createScene(container, { theme = 'light' } = {}) {
   const fitCam = new THREE.PerspectiveCamera(BASE_FOV, 1, 0.5, 700);
   // zonas libres casi cuadradas (p. ej. Debug con la consola abierta) usan una vista más cenital para aprovechar el alto
   const dirFor = (aspect) => {
-    const e = THREE.MathUtils.degToRad(view ? THREE.MathUtils.clamp(66 + (2.1 - aspect) * 24, 66, 80) : THREE.MathUtils.clamp(52 + (2.1 - aspect) * 24, 52, 70));
+    const e = THREE.MathUtils.degToRad(view ? THREE.MathUtils.clamp(66 + (2.1 - aspect) * 24, 66, 80) : THREE.MathUtils.clamp(46 + (2.1 - aspect) * 14, 46, 60));
     return new THREE.Vector3(0, Math.sin(e), Math.cos(e));
   };
   const boardCorners = [];
@@ -425,11 +434,13 @@ export function createScene(container, { theme = 'light' } = {}) {
       dirty = false; lastAmb = pnow;
       if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
       if (view) {
+        renderer.toneMapping = THREE.NoToneMapping; // los esquemas internos conservan sus colores planos
         renderer.render(interior.scene, camera);
         if (shotImg) shotImg.src = renderer.domElement.toDataURL('image/png');
         interior.labelRenderer.setLod(lodOf());
         interior.labelRenderer.render(interior.scene, camera);
       } else {
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.render(scene, camera);
         if (shotImg) shotImg.src = renderer.domElement.toDataURL('image/png');
         labelRenderer.setLod(lodOf()); fitStrips();
@@ -459,6 +470,8 @@ export function createScene(container, { theme = 'light' } = {}) {
 
   const api = {
     highlightBlock(id, color) { blocks.blocks.get(id)?.setHighlight(color); invalidate(); },
+    // foco de un paso de la lección: no compite con el resaltado de los eventos del ciclo
+    setBlockSpot(id, on) { blocks.blocks.get(id)?.setSpot(on); invalidate(); },
     clearHighlights() { blocks.blocks.forEach((b) => b.setHighlight(null)); invalidate(); },
     setBlockValue(id, text) { blocks.blocks.get(id)?.setValue(text); invalidate(); },
     setWire(id, st) { wires.setWire(id, st); invalidate(); },
@@ -493,6 +506,12 @@ export function createScene(container, { theme = 'light' } = {}) {
       if (x != null) t.set(x, 0, z);
       camera.position.copy(t).add(off); rig.controls.update(); invalidate();
     },
+    // pantallas angostas: encuadra una zona de la placa (centrada en x) en vez de la placa entera
+    frameZone(x, z = -2, f = 0.6) {
+      if (view) return;
+      const { dir, dist } = homePose(), t = new THREE.Vector3(x, 0, z);
+      rig.tweenTo(t, t.clone().addScaledVector(dir, dist * f), 700);
+    },
     setViewInsets, setIntro,
     debugInfo() { return { cam: camera.position.toArray().map((v) => +v.toFixed(1)), target: rig.controls.target.toArray().map((v) => +v.toFixed(1)), insets, size: [container.clientWidth, container.clientHeight], view: camera.view && { ...camera.view } }; },
     onBlockClick(cb) { clickCb = cb; },
@@ -507,7 +526,7 @@ export function createScene(container, { theme = 'light' } = {}) {
       disposed = true; cancelAnimationFrame(raf); ro.disconnect();
       dom.removeEventListener('pointermove', onMove); dom.removeEventListener('pointerdown', onDown);
       dom.removeEventListener('pointerup', onUp); dom.removeEventListener('pointercancel', onUp); dom.removeEventListener('pointerleave', onLeave);
-      rig.dispose(); packets.clear(); renderer.dispose();
+      rig.dispose(); packets.clear(); envTex.dispose(); renderer.dispose();
       renderer.domElement.remove(); labelRenderer.domElement.remove(); interior.labelRenderer.domElement.remove(); fade.remove();
     },
   };

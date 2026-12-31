@@ -1,26 +1,28 @@
 /* ===== tokens ===== */
 :root {
-  --bg: #f6edde; --panel: rgba(251, 246, 237, .97); --panel-solid: #fbf6ed; --panel2: #fffaf0;
-  --text: #18213d; --text2: #24304a; --muted: #5c6066;
-  --teal: #1aa3a1; --teal-d: #157f7d; --orange: #f0a53a; --red: #e5533d; --blue: #4a7bd0; --purple: #9b6ad6;
-  --line: #d6c7b3; --line2: #bfae97;
+  --bg: #f6edde; --panel: #fffaf0; --panel-solid: #fffaf0; --panel2: #fffdf7;
+  --text: #18213d; --text2: #24304a; --muted: #565b64;
+  --teal: #1aa3a1; --teal-d: #0f7472; --orange: #f0a53a; --red: #e5533d; --blue: #4a7bd0; --purple: #9b6ad6;
+  --line: #ddcfba; --line2: #c4b398;
+  --primary: #0f7472; --on-primary: #fff; --accent-t: #0f7472; --warn-t: #8a5200;
   --c-IF: #1aa3a1; --c-ID: #4a7bd0; --c-EX: #f0a53a; --c-MEM: #9b6ad6; --c-WB: #e5533d;
-  --shadow: 0 14px 34px rgba(24, 33, 61, .15), 0 2px 6px rgba(24, 33, 61, .08);
+  --shadow: 0 10px 28px rgba(24, 33, 61, .12);
   --shadow-s: 0 4px 12px rgba(24, 33, 61, .12);
   --label-bg: rgba(255, 250, 240, .94);
   --code-bg: #efe4d0; --hatch: rgba(255, 255, 255, .55);
   --font: 'Barlow', system-ui, sans-serif; --font-c: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif; --mono: 'JetBrains Mono', ui-monospace, monospace;
-  --r: 20px; --lh: 21px;
+  --r: 14px; --lh: 21px;
   color-scheme: light;
 }
 :root[data-theme='dark'] {
-  --bg: #18213d; --panel: rgba(36, 48, 74, .97); --panel-solid: #24304a; --panel2: #26324d;
-  --text: #f6edde; --text2: #e4d9c6; --muted: #a9b2c4;
-  --line: #3a4768; --line2: #4d5d85;
+  --bg: #151c34; --panel: #202a45; --panel-solid: #202a45; --panel2: #263252;
+  --text: #f6edde; --text2: #e4d9c6; --muted: #b3bbcb;
+  --line: #38456a; --line2: #4d5d85;
+  --primary: #3cc4bf; --on-primary: #0e1830; --accent-t: #5ad3ce; --warn-t: #f6b45a;
   --shadow: 0 14px 34px rgba(5, 9, 22, .5), 0 2px 6px rgba(5, 9, 22, .35);
   --shadow-s: 0 4px 12px rgba(5, 9, 22, .4);
   --label-bg: rgba(38, 50, 77, .94);
-  --code-bg: #1b2540; --hatch: rgba(0, 0, 0, .35);
+  --code-bg: #2b3757; --hatch: rgba(0, 0, 0, .35);
   color-scheme: dark;
 }
 

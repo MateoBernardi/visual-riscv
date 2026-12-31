@@ -33,12 +33,12 @@ export function createShell(root, callbacks = {}) {
   let view = 'home';
   // paneles plegables: preferencia del usuario (localStorage) > valor por defecto según vista y ancho > apertura automática
   let prefs = {};
-  try { prefs = JSON.parse(store.get('vr-panels') || '{}') || {}; } catch (e) { prefs = {}; }
+  try { prefs = JSON.parse(store.get('vr-panels-2') || '{}') || {}; } catch (e) { prefs = {}; }
   const auto = { l: null, r: null };
   const wide = () => (typeof window !== 'undefined' ? window.innerWidth : 1440) >= 1600;
   function defaultOpen(side, v) {
     if (side === 'l') return v === 'sim' ? wide() : true;
-    return v === 'sim' ? wide() : false;
+    return v === 'sim'; // el simulador abre con la explicación del ciclo a la vista
   }
   function isPanelOpen(side) {
     if (view === 'home' || view === 'verificacion') return side === 'l';
@@ -57,16 +57,16 @@ export function createShell(root, callbacks = {}) {
 
   const navBtns = {};
   const nav = h('nav', { class: 'nav' }, VIEWS.map(([id, label]) => {
-    const b = h('button', { class: 'nav-btn', 'data-view': id, title: NAV_TIPS[id], onclick: () => setView(id) }, label);
+    const b = h('button', { class: 'nav-btn', 'data-view': id, title: NAV_TIPS[id], onclick: () => { toggleMenu(false); setView(id); } }, label);
     navBtns[id] = b; return b;
   }));
   const themeBtn = h('button', { class: 'icon-btn', title: 'Cambiar tema', 'aria-label': 'Cambiar tema', onclick: () => setTheme(theme === 'light' ? 'dark' : 'light', true) });
-  const sheetBtn = h('button', { class: 'icon-btn sheet-toggle', title: 'Mostrar/ocultar panel', 'aria-label': 'Mostrar u ocultar panel', onclick: () => toggleSheet() }, '☰');
+  const menuBtn = h('button', { class: 'btn menu-btn', type: 'button', 'aria-expanded': 'false', onclick: () => toggleMenu() }, 'Menú');
   const topbar = h('header', { class: 'topbar' },
     h('a', { class: 'logo', href: '#', onclick: (e) => { e.preventDefault(); setView('home'); } }, 'visual', h('i', {}, '·'), 'RISCV'),
     nav, h('div', { class: 'spacer' }),
     h('span', { class: 'top-tag' }, 'RV32I · 5 etapas'),
-    themeBtn, sheetBtn);
+    themeBtn, menuBtn);
 
   const sceneEl = h('div', { class: 'scene-host' });
   const sec = (name, views) => h('section', { class: 'sec sec-' + name, 'data-v': views });
@@ -74,14 +74,15 @@ export function createShell(root, callbacks = {}) {
     home: sec('home', 'home'), lessons: sec('lessons', 'lessons'), examples: sec('examples', 'examples'),
     editor: sec('editor', 'sim'), debug: sec('debug', 'debug'), verificacion: sec('verificacion', 'verificacion'),
   };
-  const right = { inspector: sec('inspector', 'lessons examples sim debug') };
+  const right = { cycle: sec('cycle', 'sim'), inspector: sec('inspector', 'lessons examples sim debug') };
   const leftPanel = h('aside', { class: 'panel panel-left' }, Object.values(left));
   const rightPanel = h('aside', { class: 'panel panel-right' }, Object.values(right));
-  const dock = { controls: sec('controls', 'lessons examples sim'), timeline: sec('timeline', 'lessons examples sim') };
-  const dockEl = h('div', { class: 'dock' }, dock.controls, dock.timeline);
+  const dock = { controls: sec('controls', 'sim'), timeline: sec('timeline', 'sim'), lessonbar: sec('lessonbar', 'lessons') };
+  const dockEl = h('div', { class: 'dock' }, dock.lessonbar, dock.controls, dock.timeline);
   const sheetHandle = h('button', { class: 'sheet-handle', 'aria-label': 'Panel', onclick: () => toggleSheet() }, h('i'));
   const sheet = h('div', { class: 'sheet' }, sheetHandle, leftPanel, rightPanel, dockEl);
 
+  const strip = h('div', { class: 'stage-strip', 'aria-label': 'Instrucción en cada etapa' });
   const popups = h('div', { class: 'popup-layer' });
   const hint = h('div', { class: 'cam-hint' },
     h('span', {}, h('kbd', {}, 'Arrastrar'), ' mover'), h('span', {}, h('kbd', {}, 'Clic der. + arrastrar'), ' rotar'),
@@ -95,12 +96,18 @@ export function createShell(root, callbacks = {}) {
     h('button', { class: 'pill-btn pill-top', title: 'Qué es esta vista: un dibujo simplificado del datapath (no un módulo de Verilog) y cómo se relaciona con top_riscv y riscv_pipeline.', onclick: () => callbacks.onTop && callbacks.onTop() }, '¿Qué es esta vista?'), legend);
   const tabL = h('button', { class: 'edge-tab edge-l', title: 'Mostrar u ocultar el panel izquierdo', 'aria-label': 'Panel izquierdo', onclick: () => setPanel('l', !isPanelOpen('l'), { persist: true }) }, h('span', { class: 'et-ch' }, '‹'), h('span', { class: 'et-t' }, 'Editor'));
   const tabR = h('button', { class: 'edge-tab edge-r', title: 'Mostrar u ocultar el panel derecho', 'aria-label': 'Panel derecho', onclick: () => setPanel('r', !isPanelOpen('r'), { persist: true }) }, h('span', { class: 'et-ch' }, '›'), h('span', { class: 'et-t' }, 'Inspector'));
-  const TAB_LABEL = { sim: ['Editor', 'Inspector'], lessons: ['Lección', 'Inspector'], examples: ['Ejemplos', 'Inspector'], debug: ['Consola', 'Inspector'], home: ['', ''], verificacion: ['', ''] };
-  const stage = h('main', { class: 'stage' }, sceneEl, popups, tools, hint, crumbs, tabL, tabR, sheet);
+  const TAB_LABEL = { sim: ['Editor', 'Detalle'], lessons: ['Lección', 'Inspector'], examples: ['Ejemplos', 'Inspector'], debug: ['Consola', 'Inspector'], home: ['', ''], verificacion: ['', ''] };
+  const stage = h('main', { class: 'stage' }, sceneEl, strip, popups, tools, hint, crumbs, tabL, tabR, sheet);
 
   const app = h('div', { id: 'app-shell', class: 'app' }, topbar, stage, loading);
   root.appendChild(app);
 
+  function toggleMenu(force) {
+    const open = force !== undefined ? force : !app.classList.contains('menu-open');
+    app.classList.toggle('menu-open', open); menuBtn.setAttribute('aria-expanded', String(open));
+  }
+  document.addEventListener('pointerdown', (e) => { if (!topbar.contains(e.target)) toggleMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMenu(false); });
   function toggleSheet(force) {
     const open = force !== undefined ? force : !app.classList.contains('sheet-open');
     app.classList.toggle('sheet-open', open);
@@ -116,7 +123,7 @@ export function createShell(root, callbacks = {}) {
   }
   // persist: el usuario lo pidió (se recuerda); si no, es una apertura automática (p. ej. clic en un bloque)
   function setPanel(side, open, { persist = false } = {}) {
-    if (persist) { prefs[view + ':' + side] = open; auto[side] = null; store.set('vr-panels', JSON.stringify(prefs)); }
+    if (persist) { prefs[view + ':' + side] = open; auto[side] = null; store.set('vr-panels-2', JSON.stringify(prefs)); }
     else auto[side] = open;
     if (view === 'debug' && side === 'r') auto.r = open;
     applyPanels();
@@ -126,7 +133,7 @@ export function createShell(root, callbacks = {}) {
     view = v; auto.l = null; auto.r = null;
     root.dataset.view = v; app.dataset.view = v;
     for (const [id, b] of Object.entries(navBtns)) b.classList.toggle('active', id === v);
-    if (v === 'home') app.classList.remove('sheet-open'); else if (!silent || v === 'verificacion') app.classList.add('sheet-open');
+    app.classList.add('sheet-open');
     applyPanels(false);
     if (!silent && callbacks.onView) callbacks.onView(v);
   }
@@ -148,7 +155,7 @@ export function createShell(root, callbacks = {}) {
   setView('home', true);
 
   return {
-    slots: { sheet, scene: sceneEl, left, right, dock, popups, leftPanel, rightPanel, dockEl, stage, crumbs },
+    slots: { sheet, scene: sceneEl, left, right, dock, popups, leftPanel, rightPanel, dockEl, stage, crumbs, strip, app },
     setView, getView: () => view, setTheme, getTheme: () => theme, hideLoading, toggleSheet, setPanel, isPanelOpen,
     update() {},
   };
